@@ -10,6 +10,11 @@ from sklearn.metrics import confusion_matrix
 import matplotlib.pyplot as plt
 
 # =========================
+# STREAMLIT CONFIG (MUST BE FIRST)
+# =========================
+st.set_page_config(page_title="Movie Recommender", layout="wide")
+
+# =========================
 # LOAD DATA
 # =========================
 @st.cache_data
@@ -22,29 +27,37 @@ def load_data():
 
     return movies, ratings
 
+
 @st.cache_resource
 def load_model():
     with open("src/svd_model.pkl", "rb") as f:
         return pickle.load(f)
+
 
 @st.cache_data
 def load_predictions():
     with open("src/predictions.pkl", "rb") as f:
         return pickle.load(f)
 
+
 movies, ratings = load_data()
 model = load_model()
 predictions = load_predictions()
 
 # =========================
-# CONTENT ENGINE
+# CONTENT ENGINE (CACHED)
 # =========================
-tfidf = TfidfVectorizer()
-tfidf_matrix = tfidf.fit_transform(movies["genres_str"])
-similarity = cosine_similarity(tfidf_matrix)
+@st.cache_resource
+def build_similarity(movies):
+    tfidf = TfidfVectorizer()
+    tfidf_matrix = tfidf.fit_transform(movies["genres_str"])
+    return cosine_similarity(tfidf_matrix)
+
+
+similarity = build_similarity(movies)
 
 # =========================
-# HYBRID FUNCTION
+# HYBRID RECOMMENDER
 # =========================
 scaler = MinMaxScaler()
 
@@ -62,13 +75,14 @@ def recommend(user_id, movie_title, top_n=10, alpha=0.6):
         pred = model.predict(user_id, row["movieId"]).est
         collab_scores.append(pred)
 
-    candidates["collab_score"] = collab_scores
-    candidates["collab_score"] = scaler.fit_transform(candidates[["collab_score"]])
+    candidates["collab_score"] = scaler.fit_transform(
+        np.array(collab_scores).reshape(-1, 1)
+    )
 
     candidates["content_score"] = np.linspace(1, 0, len(candidates))
 
     candidates["final_score"] = (
-        alpha * candidates["collab_score"] +
+        alpha * candidates["collab_score"].values.flatten() +
         (1 - alpha) * candidates["content_score"]
     )
 
@@ -99,14 +113,13 @@ def compute_metrics(predictions, threshold=3.5):
 
     return precision, recall, f1, cm
 
+
 precision, recall, f1, cm = compute_metrics(predictions)
 
 # =========================
 # UI
 # =========================
-st.set_page_config(page_title="🎬 Movie Recommender", layout="wide")
-
-st.title("🎬 Hybrid Movie Recommendation System")
+st.title("Movie Recommendation System")
 
 page = st.sidebar.selectbox("Navigation", ["Recommend", "Metrics"])
 
@@ -115,7 +128,7 @@ page = st.sidebar.selectbox("Navigation", ["Recommend", "Metrics"])
 # =========================
 if page == "Recommend":
 
-    st.header("Get Movie Recommendations")
+    st.header("Get Recommendations")
 
     user_id = st.number_input("User ID", min_value=1, value=1)
 
@@ -124,19 +137,17 @@ if page == "Recommend":
         movies["title"].sort_values().unique()
     )
 
-    alpha = st.slider("Hybrid Weight (Collaborative Importance)", 0.0, 1.0, 0.6)
+    alpha = st.slider("Hybrid Weight", 0.0, 1.0, 0.6)
 
     if st.button("Recommend"):
-
         results = recommend(user_id, movie_title, alpha=alpha)
-
         st.subheader("Top Recommendations")
         st.dataframe(results[["title", "final_score"]])
 
 # =========================
 # METRICS PAGE
 # =========================
-elif page == "Metrics":
+else:
 
     st.header("Model Evaluation")
 
