@@ -14,8 +14,8 @@ import matplotlib.pyplot as plt
 # =========================
 @st.cache_data
 def load_data():
-    movies = pd.read_csv("./data/movies.csv")
-    ratings = pd.read_csv("./data/ratings.csv")
+    movies = pd.read_csv("src/movies.csv")
+    ratings = pd.read_csv("src/ratings.csv")
 
     movies["genres"] = movies["genres"].fillna("")
     movies["genres_str"] = movies["genres"].str.replace("|", " ")
