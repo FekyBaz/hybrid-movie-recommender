@@ -24,12 +24,12 @@ def load_data():
 
 @st.cache_resource
 def load_model():
-    with open("svd_model.pkl", "rb") as f:
+    with open("src/svd_model.pkl", "rb") as f:
         return pickle.load(f)
 
 @st.cache_data
 def load_predictions():
-    with open("predictions.pkl", "rb") as f:
+    with open("src/predictions.pkl", "rb") as f:
         return pickle.load(f)
 
 movies, ratings = load_data()
